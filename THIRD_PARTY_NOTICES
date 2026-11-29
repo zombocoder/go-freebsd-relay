@@ -1,0 +1,19 @@
+go-freebsd-relay includes header files from third-party projects in
+third_party/relayd/include. They retain their original copyright notices and
+licenses, reproduced in each file. They are NOT relicensed under this
+project's BSD-2-Clause license.
+
+Source: https://github.com/KlaraSystems/freebsd-relayd
+Release: 7.4.2024.01.15-p3 (FreeBSD port net/relayd)
+Tarball SHA-256: bd812c0cb837c35a11a0042f13ceda965f0bcb1468972889202cae0eb4964124
+Modifications: none (third_party/relayd/stubs/tls.h is original to this project)
+
+- relayd.h, imsg.h — OpenBSD project (Reyk Floeter, Pierre-Yves Ritschard,
+  Henning Brauer, Claudio Jeker and others). ISC license.
+- siphash.h — Andre Oppermann (FreeBSD). BSD-3-Clause.
+- event.h, evutil.h, event-config.h — libevent 1.4 as shipped in OpenBSD
+  (Niels Provos). BSD-3-Clause.
+
+internal/native/shim.c contains a copy of the host_error() string table from
+relayd usr.sbin/relayd/util.c (ISC license, Copyright (c) 2006 - 2013 Reyk
+Floeter <reyk@openbsd.org>).
