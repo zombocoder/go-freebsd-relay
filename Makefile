@@ -48,7 +48,7 @@ test-fuzz: ## Run every fuzz target for FUZZTIME each
 
 test-native: freebsd-check ## C shim tests with AddressSanitizer + UBSan (FreeBSD)
 	$(CC) $(NATIVE_CFLAGS) -fsanitize=address,undefined \
-		-o $(NATIVE_DIR)/shim_test $(NATIVE_DIR)/shim.c $(NATIVE_DIR)/shim_test.c
+		-o $(NATIVE_DIR)/shim_test $(NATIVE_DIR)/shim.c $(NATIVE_DIR)/shim_testhelpers.c $(NATIVE_DIR)/shim_test.c
 	./$(NATIVE_DIR)/shim_test
 	@rm -f $(NATIVE_DIR)/shim_test
 
