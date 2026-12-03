@@ -17,6 +17,8 @@ type Mock struct {
 	once    sync.Once
 	// OnSend, if set, is called (without locks held) after every Send.
 	OnSend func(imsg.Message)
+	// OnReceive, if set, is called with every message Receive delivers.
+	OnReceive func(imsg.Message)
 }
 
 // NewMock returns a mock and the Transport side of it.
@@ -69,12 +71,12 @@ func (t mockTransport) Send(ctx context.Context, msg imsg.Message) error {
 func (t mockTransport) Receive(ctx context.Context) (imsg.Message, error) {
 	select {
 	case msg := <-t.m.replies:
-		return msg, nil
+		return t.m.delivered(msg), nil
 	default:
 	}
 	select {
 	case msg := <-t.m.replies:
-		return msg, nil
+		return t.m.delivered(msg), nil
 	case <-t.m.closed:
 		return imsg.Message{}, io.EOF
 	case <-ctx.Done():
@@ -85,4 +87,11 @@ func (t mockTransport) Receive(ctx context.Context) (imsg.Message, error) {
 func (t mockTransport) Close() error {
 	t.m.CloseRemote()
 	return nil
+}
+
+func (m *Mock) delivered(msg imsg.Message) imsg.Message {
+	if m.OnReceive != nil {
+		m.OnReceive(msg)
+	}
+	return msg
 }
