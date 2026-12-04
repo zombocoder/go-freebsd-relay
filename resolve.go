@@ -1,6 +1,10 @@
 package relay
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 func matchCount(kind, name string, n int) error {
 	switch {
@@ -11,6 +15,21 @@ func matchCount(kind, name string, n int) error {
 			Message: fmt.Sprintf("%d matches", n), Err: ErrAmbiguousReference}
 	}
 	return nil
+}
+
+// tableNameMatches reports whether a relayd table name matches a reference
+// name. relayd instantiates each table a relay or redirect forwards to as
+// "<name>:<port>", so "web" matches "web:80" as well as "web".
+func tableNameMatches(actual, ref string) bool {
+	if actual == ref {
+		return true
+	}
+	base, port, ok := strings.Cut(actual, ":")
+	if !ok || base != ref {
+		return false
+	}
+	_, err := strconv.ParseUint(port, 10, 16)
+	return err == nil
 }
 
 func emptyRef(opName string) error {
@@ -36,7 +55,7 @@ func resolveHost(s *Summary, ref HostRef, opName string) (Host, error) {
 	}
 	var found []Host
 	for _, h := range s.Hosts {
-		if h.Name == ref.Name && (ref.Table == "" || tableName[h.TableID] == ref.Table) {
+		if h.Name == ref.Name && (ref.Table == "" || tableNameMatches(tableName[h.TableID], ref.Table)) {
 			found = append(found, h)
 		}
 	}
@@ -57,7 +76,7 @@ func resolveTable(s *Summary, ref TableRef, opName string) (Table, error) {
 	}
 	var found []Table
 	for _, t := range s.Tables {
-		if (ref.ID != nil && t.ID == *ref.ID) || (ref.ID == nil && t.Name == ref.Name) {
+		if (ref.ID != nil && t.ID == *ref.ID) || (ref.ID == nil && tableNameMatches(t.Name, ref.Name)) {
 			found = append(found, t)
 		}
 	}

@@ -113,7 +113,8 @@ type Host struct {
 	Health   HealthStatus
 }
 
-// Table is a relayd table of hosts.
+// Table is a relayd table of hosts. Name is relayd's name for the table
+// instance, "<name>:<port>" for tables relays and redirects forward to.
 type Table struct {
 	ID       uint32
 	Name     string
@@ -226,14 +227,18 @@ type Statistics struct {
 }
 
 // HostRef selects a host by ID, or by name optionally restricted to a
-// table name.
+// table (matched like TableRef.Name). A host listed in a table used by
+// several relays exists once per table copy, with different IDs.
 type HostRef struct {
 	ID    *uint32
 	Name  string
 	Table string
 }
 
-// TableRef selects a table by ID or name.
+// TableRef selects a table by ID or name. relayd names the copy of a
+// table used by a relay or redirect "<name>:<port>"; Name matches either
+// that full name or just "<name>" (ambiguous if the table is used with
+// several ports).
 type TableRef struct {
 	ID   *uint32
 	Name string

@@ -1,0 +1,11 @@
+{
+  "arch": "amd64",
+  "captured": "2026-12-06T18:26:42Z",
+  "config": "tests/fixtures/relayd-basic.conf",
+  "freebsd": "15.1-RELEASE",
+  "messages": 1,
+  "operation": "host-disable-fail",
+  "profile": "freebsd-relayd-7.4.2024.01.15-p3/amd64",
+  "relayd": "7.4.2024.01.15-p3",
+  "request": 22
+}

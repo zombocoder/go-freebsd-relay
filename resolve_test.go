@@ -92,3 +92,26 @@ func TestDisabledTableHostNotFoundMessage(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// relayd names the per-port copies of a table "<name>:<port>".
+func TestTableBaseNameMatching(t *testing.T) {
+	s := &Summary{
+		Tables: []Table{{ID: 1, Name: "web:80"}, {ID: 2, Name: "web:443"}, {ID: 3, Name: "api:8080"}, {ID: 4, Name: "odd:name"}},
+		Hosts:  []Host{{ID: 10, TableID: 3, Name: "h"}, {ID: 11, TableID: 1, Name: "h"}},
+	}
+	if tb, err := resolveTable(s, TableRef{Name: "api"}, "x"); err != nil || tb.ID != 3 {
+		t.Fatalf("base name: %v %+v", err, tb)
+	}
+	if tb, err := resolveTable(s, TableRef{Name: "web:443"}, "x"); err != nil || tb.ID != 2 {
+		t.Fatalf("exact name: %v %+v", err, tb)
+	}
+	if _, err := resolveTable(s, TableRef{Name: "web"}, "x"); !errors.Is(err, ErrAmbiguousReference) {
+		t.Fatalf("two ports: %v", err)
+	}
+	if _, err := resolveTable(s, TableRef{Name: "odd"}, "x"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("non-numeric suffix is not a port: %v", err)
+	}
+	if h, err := resolveHost(s, HostRef{Name: "h", Table: "api"}, "x"); err != nil || h.ID != 10 {
+		t.Fatalf("host in base-named table: %v %+v", err, h)
+	}
+}

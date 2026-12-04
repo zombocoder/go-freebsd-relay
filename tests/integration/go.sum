@@ -1,0 +1,4 @@
+github.com/zombocoder/go-freebsd-ifc v1.3.0 h1:d+Yrl+ZVKrTqQ+fldeTPvXKeEvLijgxY9u0WBzUg5NM=
+github.com/zombocoder/go-freebsd-ifc v1.3.0/go.mod h1:d57Ode6uQKV+FYn2e6CCQhKV5CGYjCS7Zq+9c3XWDRg=
+github.com/zombocoder/go-freebsd-pf v0.4.0 h1:Mvv9GIjFSDSwNp8XpSzL5a34jPwJTwy7jf6IZY+DcXM=
+github.com/zombocoder/go-freebsd-pf v0.4.0/go.mod h1:PT6RZoSpMqbzP54o1drRQp/eGymlx9rCUsFbGEcToSQ=
