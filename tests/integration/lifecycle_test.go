@@ -103,6 +103,25 @@ func TestConcurrentClient(t *testing.T) {
 	}
 }
 
+// relayd restarted between two calls: the client's next call redials
+// transparently and succeeds.
+func TestRestartBetweenCalls(t *testing.T) {
+	c := openClient(t)
+	summary(t, c)
+	restartRelayd(t, basicConf)
+	if _, err := c.Summary(context.Background()); err != nil {
+		t.Fatalf("first call after restart: %v", err)
+	}
+	id := mustTable(t, summary(t, c), "t2").Hosts[0].ID
+	restartRelayd(t, basicConf)
+	if err := c.DisableHost(context.Background(), relay.HostRef{ID: &id}); err != nil {
+		t.Fatalf("mutation after restart: %v", err)
+	}
+	if err := c.EnableHost(context.Background(), relay.HostRef{ID: &id}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Runs last among the lifecycle tests: it restarts relayd.
 func TestDaemonKilled(t *testing.T) {
 	c := openClient(t)

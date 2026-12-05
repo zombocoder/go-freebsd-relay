@@ -183,3 +183,16 @@ func TestSendFailureIsNotSentError(t *testing.T) {
 		t.Fatalf("err = %v broken = %v", err, c.Broken())
 	}
 }
+
+// A write failure is a SendError: the request was not delivered.
+func TestSendFailureIsSendError(t *testing.T) {
+	m, tr := transport.NewMock()
+	m.CloseRemote()
+	c := NewConn(tr, &testutil.FakeDecoder{})
+	_, err := c.Summary(context.Background())
+	var se *SendError
+	var sent *SentError
+	if !errors.As(err, &se) || errors.As(err, &sent) || !c.Broken() {
+		t.Fatalf("err = %v (%T), broken %v", err, err, c.Broken())
+	}
+}

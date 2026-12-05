@@ -25,6 +25,16 @@ func (e *SentError) Error() string { return e.Err.Error() }
 // Unwrap returns the underlying error.
 func (e *SentError) Unwrap() error { return e.Err }
 
+// SendError wraps a failure to write the request: the daemon did not
+// receive a complete request (relayd discards a partial imsg when the
+// connection closes), so it cannot have acted on it.
+type SendError struct{ Err error }
+
+func (e *SendError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the underlying error.
+func (e *SendError) Unwrap() error { return e.Err }
+
 // Conn runs one exchange at a time on a transport. It is not safe for
 // concurrent use. After any error that may have left the stream out of
 // sync, the Conn is broken: its transport is closed and it must be
@@ -61,7 +71,7 @@ func (c *Conn) send(ctx context.Context, typ uint32, payload []byte) error {
 	}
 	err := c.t.Send(ctx, imsg.Message{Header: imsg.Header{Type: typ}, Data: payload})
 	if err != nil {
-		return c.fail(err)
+		return c.fail(&SendError{Err: err})
 	}
 	return nil
 }

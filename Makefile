@@ -57,7 +57,7 @@ test-integration: freebsd-check ## Integration tests against a real relayd (root
 		echo "Error: integration tests require root. Run: doas make test-integration"; \
 		exit 1; \
 	fi
-	cd tests/integration && { $(GOTEST) -tags integration -count=1 -p 1 -timeout 15m -v ./...; rc=$$?; sh ./cleanup.sh; exit $$rc; }
+	cd tests/integration && { trap 'sh ./cleanup.sh; exit 130' INT TERM; $(GOTEST) -tags integration -count=1 -p 1 -timeout 15m -v ./...; rc=$$?; sh ./cleanup.sh; exit $$rc; }
 
 bench: ## Run benchmarks
 	$(GOTEST) -run '^$$' -bench=. -benchmem ./...

@@ -115,7 +115,8 @@ func (c *Client) do(ctx context.Context, o op, fn func(ctx context.Context, conn
 	}
 	ctx, cancel := c.withTimeout(ctx)
 	defer cancel()
-	if c.conn == nil {
+	fresh := c.conn == nil
+	if fresh {
 		if err := c.connect(ctx); err != nil {
 			err.(*OpError).Operation = o.name
 			return err
@@ -124,6 +125,19 @@ func (c *Client) do(ctx context.Context, o op, fn func(ctx context.Context, conn
 	err := fn(ctx, c.conn)
 	if c.conn.Broken() {
 		c.conn = nil
+	}
+	if err != nil && !fresh && notDelivered(err) && ctx.Err() == nil {
+		// A reused connection failed before anything was delivered
+		// (typically relayd restarted since the last call): redial once.
+		c.opts.logger.Debug("relay: stale connection, redialing", "op", o.name, "err", err)
+		if cerr := c.connect(ctx); cerr != nil {
+			cerr.(*OpError).Operation = o.name
+			return cerr
+		}
+		err = fn(ctx, c.conn)
+		if c.conn.Broken() {
+			c.conn = nil
+		}
 	}
 	if err == nil {
 		return nil
@@ -134,6 +148,13 @@ func (c *Client) do(ctx context.Context, o op, fn func(ctx context.Context, conn
 	}
 	c.opts.logger.Debug("relay: operation failed", "op", o.name, "err", err)
 	return &OpError{Operation: o.name, Object: o.object, Err: classify(err, o.mutating)}
+}
+
+// notDelivered reports whether err is a failure to write the request, so
+// relayd saw no complete request.
+func notDelivered(err error) bool {
+	var se *protocol.SendError
+	return errors.As(err, &se)
 }
 
 // classify maps a protocol/transport error to the package's sentinels.
@@ -275,6 +296,10 @@ func (c *Client) Statistics(ctx context.Context) (*Statistics, error) {
 // WalkSessions calls fn for each active session, streaming them without
 // collecting the full list. If fn returns an error, iteration stops (the
 // rest of relayd's answer is discarded) and that error is returned.
+//
+// fn runs while the Client is busy with this exchange: it must not call
+// methods of the same Client (including Close), which would deadlock. Use
+// Sessions, or a second Client, to combine sessions with other queries.
 func (c *Client) WalkSessions(ctx context.Context, fn func(Session) error) error {
 	var fnErr error
 	err := c.do(ctx, op{name: "sessions"}, func(ctx context.Context, conn *protocol.Conn) error {
@@ -326,6 +351,11 @@ func (c *Client) command(ctx context.Context, o op, typ uint32, tg target) error
 			payload = c.dec.EncodeCtlID(*tg.id)
 		case tg.resolve != nil:
 			raw, err := conn.Summary(ctx)
+			var sent *protocol.SentError
+			if errors.As(err, &sent) {
+				// The command itself has not been written: a read failure.
+				return &OpError{Operation: o.name, Object: o.object, Err: classify(err, false)}
+			}
 			if err != nil {
 				return err
 			}

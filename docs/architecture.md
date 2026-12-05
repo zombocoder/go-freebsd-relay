@@ -53,7 +53,12 @@
 - After an error that may have desynchronized the stream, the connection
   is closed and discarded, and the next call dials again. Such errors are
   a broken socket, a decode failure, an unexpected message, or
-  cancellation after the request was written.
+  cancellation after the request was written. If a reused connection
+  fails while the request is being written (relayd restarted since the
+  last call), relayd cannot have seen the request, so the client redials
+  once and repeats the call transparently.
+- A `WalkSessions` callback runs while the client lock is held: it must
+  not call the same `Client`.
 - Mutations that were written but got no reply return
   `ErrOutcomeUnknown`. Nothing is retried automatically.
 

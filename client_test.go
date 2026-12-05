@@ -200,21 +200,78 @@ func TestSummaryConversion(t *testing.T) {
 	}
 }
 
+// relayd restarted between two calls: the stale connection fails at
+// send (nothing delivered), so the client redials once and the call
+// succeeds.
 func TestClientRedialsAfterPeerClose(t *testing.T) {
 	d := newFakeDaemon(t)
 	c := d.client(t)
 	d.mu.Lock()
 	d.mocks[0].CloseRemote()
 	d.mu.Unlock()
-	if _, err := c.Summary(bg); !errors.Is(err, ErrDisconnected) {
-		t.Fatalf("first call: %v", err)
-	}
-	d.outstanding.Store(false)
 	if _, err := c.Summary(bg); err != nil {
-		t.Fatalf("second call: %v", err)
+		t.Fatalf("call after restart: %v", err)
 	}
 	if n := d.dials.Load(); n != 2 {
 		t.Fatalf("dials = %d, want 2", n)
+	}
+}
+
+func TestMutationRedialsAfterPeerClose(t *testing.T) {
+	d := newFakeDaemon(t)
+	d.summary = standardSummary()
+	c := d.client(t)
+	d.mu.Lock()
+	d.mocks[0].CloseRemote()
+	d.mu.Unlock()
+	if err := c.DisableHost(bg, HostRef{Name: "web1", Table: "t1"}); err != nil {
+		t.Fatalf("mutation after restart: %v", err)
+	}
+	n := 0
+	for _, m := range d.sent() {
+		if m.Type == wire.CtlHostDisable {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("host-disable sent %d times", n)
+	}
+}
+
+// A freshly dialed connection that fails is not retried.
+func TestFreshConnectionFailureNotRetried(t *testing.T) {
+	d := newFakeDaemon(t)
+	c := d.client(t)
+	d.closeAfterSend = true
+	if _, err := c.Summary(bg); !errors.Is(err, ErrDisconnected) {
+		t.Fatalf("err = %v", err)
+	}
+	d.outstanding.Store(false)
+	if _, err := c.Summary(bg); !errors.Is(err, ErrDisconnected) {
+		t.Fatalf("second: %v", err)
+	}
+	if n := d.dials.Load(); n != 2 {
+		t.Fatalf("dials = %d, want 2 (no retry of a fresh dial)", n)
+	}
+}
+
+// A failure while resolving a name happens before the mutation is
+// written, so it is never ErrOutcomeUnknown.
+func TestResolutionFailureIsNotOutcomeUnknown(t *testing.T) {
+	d := newFakeDaemon(t)
+	d.summary = standardSummary()
+	c := d.client(t)
+	d.silent = true
+	ctx, cancel := context.WithTimeout(bg, 50*time.Millisecond)
+	defer cancel()
+	err := c.DisableHost(ctx, HostRef{Name: "web1", Table: "t1"})
+	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrOutcomeUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+	for _, m := range d.sent() {
+		if m.Type == wire.CtlHostDisable {
+			t.Fatal("host-disable was sent")
+		}
 	}
 }
 

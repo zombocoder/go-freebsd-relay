@@ -21,6 +21,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -62,6 +63,21 @@ func run(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, "integration tests require root (doas make test-integration)")
 		return 1
 	}
+	if _, err := os.Stat(stateFile); err == nil {
+		fmt.Fprintln(os.Stderr, stateFile, "exists: an earlier run did not clean up. "+
+			"Inspect it and run tests/integration/cleanup.sh (it only undoes changes it can still recognise as the tests' own) - refusing to run")
+		return 1
+	}
+	// On SIGINT/SIGTERM deferred cleanups do not run: undo via cleanup.sh.
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-sigs
+		fmt.Fprintln(os.Stderr, "interrupted: cleaning up")
+		out, _ := exec.Command("sh", "./cleanup.sh").CombinedOutput()
+		os.Stderr.Write(out)
+		os.Exit(130)
+	}()
 	if c, err := net.Dial("unix", sockPath); err == nil {
 		c.Close()
 		fmt.Fprintln(os.Stderr, "a relayd not started by these tests owns", sockPath, "- refusing to run")
@@ -172,6 +188,11 @@ func startRelayd(conf string) error {
 	}
 	daemon = cmd
 	saveState("relayd_pid", fmt.Sprint(cmd.Process.Pid))
+	// PID plus start time identifies this process for cleanup.sh even
+	// after relayd's setproctitle rewrites its arguments.
+	if out, err := exec.Command("ps", "-o", "lstart=", "-p", fmt.Sprint(cmd.Process.Pid)).Output(); err == nil {
+		saveState("relayd_start", strings.TrimSpace(string(out)))
+	}
 	daemonDone = make(chan struct{})
 	go func(c *exec.Cmd, done chan struct{}) { _ = c.Wait(); logf.Close(); close(done) }(cmd, daemonDone)
 	deadline := time.Now().Add(15 * time.Second)
@@ -205,6 +226,8 @@ func stopRelayd() {
 		<-daemonDone
 	}
 	daemon = nil
+	saveState("relayd_pid", "")
+	saveState("relayd_start", "")
 	waitSocketGone(10 * time.Second)
 }
 
@@ -216,6 +239,8 @@ func killRelayd(t *testing.T) {
 	_ = daemon.Process.Kill()
 	<-daemonDone
 	daemon = nil
+	saveState("relayd_pid", "")
+	saveState("relayd_start", "")
 	if !waitSocketGone(15 * time.Second) {
 		t.Fatal("relayd children still serving the control socket after SIGKILL")
 	}
@@ -461,7 +486,8 @@ func ensurePF() (restore func(), err error) {
 	saveState("pf_enabled", "1")
 	restore = func() {
 		_ = exec.Command("pfctl", "-d").Run()
-		_ = exec.Command("pfctl", "-F", "all").Run()
+		_ = exec.Command("pfctl", "-F", "rules").Run() // only what ensurePF loaded
+		_ = exec.Command("pfctl", "-F", "nat").Run()
 		saveState("pf_enabled", "")
 	}
 	if err := p.Enable(); err != nil {
