@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - unreleased
+## [Unreleased]
+
+## [0.1.0] - 2026-12-06
 
 First release: native control of relayd, combining roadmap milestones
 v0.1 and v0.2.
@@ -28,3 +30,6 @@ v0.1 and v0.2.
   Dependabot, Code of Conduct and funding links.
 - Unit, fuzz, sanitizer and integration tests (against a real relayd,
   with pf verification of redirects), plus binary protocol fixtures.
+
+[Unreleased]: https://github.com/zombocoder/go-freebsd-relay/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/zombocoder/go-freebsd-relay/releases/tag/v0.1.0

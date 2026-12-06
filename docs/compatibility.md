@@ -12,14 +12,16 @@ profile.
 | ABI profile | relayd package | Upstream | FreeBSD | Arch | Go | Result | Date |
 |---|---|---|---|---|---|---|---|
 | `freebsd-relayd-7.4.2024.01.15-p3/amd64` | `relayd-7.4.2024.01.15.p3` (pkg) | KlaraSystems/freebsd-relayd `7.4.2024.01.15-p3` (OpenBSD relayd 7.4) | 15.1-RELEASE-p6 | amd64 | 1.26 | unit, native (ASan/UBSan), integration: pass | 2026-12-06 |
+| `freebsd-relayd-7.4.2024.01.15-p3/amd64` | `relayd-7.4.2024.01.15.p3` (pkg) | same | 15.1-RELEASE-p3 (CI) | amd64 | stable | unit, native (ASan/UBSan), integration: pass | 2026-12-06 |
+| `freebsd-relayd-7.4.2024.01.15-p3/amd64` | `relayd-7.4.2024.01.15.p3` (pkg) | same | 14.5-RELEASE (CI) | amd64 | stable | unit, native (ASan/UBSan), integration: pass | 2026-12-06 |
 
 The OS version alone says nothing about compatibility. What matters is the
 relayd package version.
 
 | Platform | Status |
 |---|---|
-| FreeBSD 15.x amd64 | supported (profile above) |
-| FreeBSD 14.x amd64 | expected to work with the same package version, but untested |
+| FreeBSD 15.x amd64 | supported (profile above), tested in CI on 15.1 |
+| FreeBSD 14.x amd64 | supported with the same package version, tested in CI on 14.5 |
 | FreeBSD arm64 | planned: needs its own profile |
 | Linux, macOS, FreeBSD without cgo | the package compiles; `Open` returns `ErrUnsupportedPlatform` |
 

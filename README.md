@@ -20,8 +20,8 @@ compiles, and `Open` returns `ErrUnsupportedPlatform`.
 
 ## Requirements
 
-- FreeBSD 15.x amd64 with the `relayd` package
-  `7.4.2024.01.15-p3`. See [docs/compatibility.md](docs/compatibility.md):
+- FreeBSD 14.x or 15.x amd64 with the `relayd` package
+  `7.4.2024.01.15-p3` (tested in CI on 14.5 and 15.1). See [docs/compatibility.md](docs/compatibility.md):
   support is per relayd release, not per OS version.
 - Go 1.22 or later, `CGO_ENABLED=1`, and the base system C compiler.
   LibreSSL headers are not needed.
