@@ -31,10 +31,11 @@ func convertStats(s wire.Stats) StatCounters {
 
 func convertRelayStats(st []wire.Stats) RelayStats {
 	rs := RelayStats{PerProcess: make([]StatCounters, 0, len(st))}
-	for i, s := range st {
+	for _, s := range st {
 		c := convertStats(s)
 		rs.PerProcess = append(rs.PerProcess, c)
-		if i == 0 {
+		// A process that has not reported yet has interval 0.
+		if c.Interval > rs.Total.Interval {
 			rs.Total.Interval = c.Interval
 		}
 		rs.Total.Total += c.Total

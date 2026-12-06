@@ -201,9 +201,9 @@ func startRelayd(conf string) error {
 		c, err := relay.Open(ctx)
 		cancel()
 		if err == nil {
-			_, err = c.Summary(context.Background())
+			s, err := c.Summary(context.Background())
 			c.Close()
-			if err == nil {
+			if err == nil && configLoaded(s) {
 				return nil
 			}
 		}
@@ -214,6 +214,22 @@ func startRelayd(conf string) error {
 
 // stopRelayd terminates the relayd started by startRelayd and waits until
 // its control socket is gone.
+// configLoaded reports whether pfe has received the whole configuration:
+// the control socket answers before the parent has sent it, and commands
+// for objects pfe does not know yet are rejected. Every fixture has tables,
+// and every enabled table has hosts.
+func configLoaded(s *relay.Summary) bool {
+	if len(s.Tables) == 0 {
+		return false
+	}
+	for _, t := range s.Tables {
+		if t.HostsKnown && len(t.Hosts) == 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func stopRelayd() {
 	if daemon == nil {
 		return

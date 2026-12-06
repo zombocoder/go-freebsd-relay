@@ -591,3 +591,12 @@ func TestSetLogVerboseNativeInt(t *testing.T) {
 		}
 	}
 }
+
+// A prefork process that has not reported yet has interval 0; the total's
+// interval comes from the processes that have.
+func TestRelayStatsIntervalFromReportedProcess(t *testing.T) {
+	rs := convertRelayStats([]wire.Stats{{ID: 5, Proc: 0}, {ID: 5, Proc: 1, Cnt: 3, Interval: 60 * time.Second}})
+	if rs.Total.Interval != 60*time.Second || rs.Total.Total != 3 {
+		t.Fatalf("total = %+v", rs.Total)
+	}
+}
