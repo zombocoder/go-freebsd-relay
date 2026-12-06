@@ -16,7 +16,7 @@ func TestDecodeHostFromC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := wire.Host{ID: 7, TableID: 3, Name: "web1", Addr: netip.MustParseAddr("10.250.0.1"),
+	want := wire.Host{ID: 7, TableID: 3, Name: "web1", Addr: netip.MustParseAddr("192.0.2.1"),
 		Up: -1, Flags: wire.FlagDisable, CheckCnt: 4, UpCnt: 3, RetryCnt: 2, HE: 9}
 	if h != want {
 		t.Fatalf("got  %+v\nwant %+v", h, want)
@@ -38,7 +38,7 @@ func TestDecodeTableRdrRelay(t *testing.T) {
 		t.Fatalf("rdr: %v %+v", err, r)
 	}
 	rl, err := d.Relay(testRelayRaw())
-	if err != nil || rl != (wire.Relay{ID: 5, Name: "r1", Addr: netip.MustParseAddrPort("10.250.0.1:18080")}) {
+	if err != nil || rl != (wire.Relay{ID: 5, Name: "r1", Addr: netip.MustParseAddrPort("192.0.2.1:18080")}) {
 		t.Fatalf("relay: %v %+v", err, rl)
 	}
 }
@@ -68,9 +68,9 @@ func TestDecodeSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := wire.Session{ID: 42, RelayID: 5,
-		In:        netip.MustParseAddrPort("10.250.0.9:40000"),
+		In:        netip.MustParseAddrPort("192.0.2.9:40000"),
 		Out:       netip.MustParseAddrPort("[fd00::2]:18081"),
-		Local:     netip.MustParseAddrPort("10.250.0.1:18080"),
+		Local:     netip.MustParseAddrPort("192.0.2.1:18080"),
 		StartMono: 100*time.Second + 500*time.Millisecond, LastMono: 105 * time.Second, PID: 1234}
 	if s != want {
 		t.Fatalf("got  %+v\nwant %+v", s, want)

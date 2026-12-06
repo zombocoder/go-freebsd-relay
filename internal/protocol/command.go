@@ -19,7 +19,7 @@ func (c *Conn) Command(ctx context.Context, typ uint32, payload []byte) (Result,
 	if err := c.send(ctx, typ, payload); err != nil {
 		return 0, err
 	}
-	m, err := c.recv(ctx)
+	m, err := c.recvReply(ctx)
 	if err != nil {
 		return 0, err
 	}

@@ -55,20 +55,20 @@ func TestRedirectToggle(t *testing.T) {
 		return w.Name == "w" && !w.Disabled && w.Port == 18200 && rdrRules(t, p) > 0
 	})
 	waitFor(t, 10*time.Second, "both backends in pf table w", func() bool {
-		return pfTableHas(t, p, "10.250.0.2") && pfTableHas(t, p, "10.250.0.3")
+		return pfTableHas(t, p, "192.0.2.2") && pfTableHas(t, p, "192.0.2.3")
 	})
 
-	host := relay.HostRef{Name: "10.250.0.3", Table: "trdr"}
+	host := relay.HostRef{Name: "192.0.2.3", Table: "trdr"}
 	if err := c.DisableHost(ctx, host); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, 10*time.Second, "10.250.0.3 removed from pf table", func() bool {
-		return !pfTableHas(t, p, "10.250.0.3") && pfTableHas(t, p, "10.250.0.2")
+	waitFor(t, 10*time.Second, "192.0.2.3 removed from pf table", func() bool {
+		return !pfTableHas(t, p, "192.0.2.3") && pfTableHas(t, p, "192.0.2.2")
 	})
 	if err := c.EnableHost(ctx, host); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, 10*time.Second, "10.250.0.3 back in pf table", func() bool { return pfTableHas(t, p, "10.250.0.3") })
+	waitFor(t, 10*time.Second, "192.0.2.3 back in pf table", func() bool { return pfTableHas(t, p, "192.0.2.3") })
 
 	if err := c.DisableRedirect(ctx, relay.RedirectRef{Name: "w"}); err != nil {
 		t.Fatal(err)

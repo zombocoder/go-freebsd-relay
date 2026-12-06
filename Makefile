@@ -37,7 +37,15 @@ test: test-unit ## Alias for test-unit
 test-unit: ## Unit tests (no root, no daemon; native tests run on FreeBSD only)
 	$(GOTEST) $(TEST_FLAGS) -tags relaytesthelpers ./...
 
-test-race: ## Unit tests with the race detector
+# On FreeBSD the race detector refuses to run with ASLR enabled: the cgo
+# test binary exits before running any test while go test still reports
+# ok. Rather than disable ASLR, refuse there; the race-relevant code is
+# pure Go and is tested with -race on Linux/macOS.
+test-race: ## Unit tests with the race detector (Linux/macOS)
+	@if [ "$$(uname -s)" = FreeBSD ]; then \
+		echo "test-race: the Go race detector needs ASLR disabled on FreeBSD; run it on Linux or macOS"; \
+		exit 1; \
+	fi
 	$(GOTEST) $(TEST_FLAGS) -race -tags relaytesthelpers ./...
 
 test-fuzz: ## Run every fuzz target for FUZZTIME each

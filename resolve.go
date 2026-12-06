@@ -24,10 +24,12 @@ func tableNameMatches(actual, ref string) bool {
 	if actual == ref {
 		return true
 	}
-	base, port, ok := strings.Cut(actual, ":")
-	if !ok || base != ref {
+	// The port is after the last ':'; a table name may itself contain ':'.
+	i := strings.LastIndexByte(actual, ':')
+	if i < 0 || actual[:i] != ref {
 		return false
 	}
+	port := actual[i+1:]
 	_, err := strconv.ParseUint(port, 10, 16)
 	return err == nil
 }

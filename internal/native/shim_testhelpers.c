@@ -50,7 +50,7 @@ rs_test_make_host(void *out, int v6)
 	if (v6)
 		set_in6(&h.conf.ss, "fd00::1", 0);
 	else
-		set_in4(&h.conf.ss, "10.250.0.1", 0);
+		set_in4(&h.conf.ss, "192.0.2.1", 0);
 	h.up = HOST_DOWN;
 	h.flags = F_DISABLE;
 	h.check_cnt = 4;
@@ -112,7 +112,7 @@ rs_test_make_relay(void *out)
 	memset(r.rl_conf.name, 0, sizeof(r.rl_conf.name));
 	strlcpy(r.rl_conf.name, "r1", sizeof(r.rl_conf.name));
 	r.rl_conf.flags = 0;
-	set_in4(&r.rl_conf.ss, "10.250.0.1", 0);
+	set_in4(&r.rl_conf.ss, "192.0.2.1", 0);
 	r.rl_conf.port = htons(18080);
 	memcpy(out, &r, sizeof(r));
 	return sizeof(r);
@@ -148,11 +148,11 @@ rs_test_make_session(void *out)
 	memset(&s, 0xa5, sizeof(s));
 	s.se_id = 42;
 	s.se_relayid = 5;
-	set_in4(&s.se_in.ss, "10.250.0.9", 0);
+	set_in4(&s.se_in.ss, "192.0.2.9", 0);
 	s.se_in.port = htons(40000);
 	set_in6(&s.se_out.ss, "fd00::2", 0);
 	s.se_out.port = htons(18081);
-	set_in4(&s.se_sockname, "10.250.0.1", 18080);
+	set_in4(&s.se_sockname, "192.0.2.1", 18080);
 	s.se_tv_start.tv_sec = 100;
 	s.se_tv_start.tv_usec = 500000;
 	s.se_tv_last.tv_sec = 105;

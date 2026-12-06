@@ -40,8 +40,11 @@
 
 ## Concurrency and cancellation
 
-- A `Client` has one connection, guarded by a mutex that is held for the
-  whole exchange, from write to terminator. relayd cannot correlate
+- A `Client` has one connection, guarded by a one-slot semaphore that is
+  held for the whole exchange, from write to terminator. Waiting for it
+  honours the caller's context and counts against the operation timeout.
+  `Close` does not wait: it closes the socket under any exchange in
+  flight, which then fails with `ErrClosed`. relayd cannot correlate
   requests, and it closes a connection that pipelines them.
 - Commands that take a name resolve it with a summary and send the
   command under the same lock, so no other caller can interleave.
@@ -57,8 +60,13 @@
   fails while the request is being written (relayd restarted since the
   last call), relayd cannot have seen the request, so the client redials
   once and repeats the call transparently.
-- A `WalkSessions` callback runs while the client lock is held: it must
-  not call the same `Client`.
+- A `WalkSessions` callback runs while the client is held: a call on the
+  same `Client` from inside it waits and fails at its timeout.
+- relayd routes late session replies by control fd number, so after an
+  abandoned sessions request a new connection reusing the fd may receive
+  stray `IMSG_CTL_SESSION` messages. Summary and command exchanges skip
+  them; a following `WalkSessions` may include sessions from the late
+  reply.
 - Mutations that were written but got no reply return
   `ErrOutcomeUnknown`. Nothing is retried automatically.
 

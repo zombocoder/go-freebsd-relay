@@ -26,7 +26,7 @@ test_host(void)
 	CHECK(h.id == 7 && h.parentid == 0 && h.tableid == 3);
 	CHECK(strcmp(h.name, "web1") == 0);
 	CHECK(h.addr.family == AF_INET);
-	CHECK(memcmp(h.addr.addr, "\x0a\xfa\x00\x01", 4) == 0);
+	CHECK(memcmp(h.addr.addr, "\xc0\x00\x02\x01", 4) == 0);
 	CHECK(h.up == -1 && h.flags == 1);
 	CHECK(h.check_cnt == 4 && h.up_cnt == 3 && h.retry_cnt == 2);
 	CHECK(strcmp(rs_host_error(h.he), "tcp connect failed") == 0);

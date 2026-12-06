@@ -12,7 +12,8 @@ and the protocol layer on FreeBSD.
 The payloads are byte copies of relayd's in-memory structures, so besides
 the decoded fields they contain heap pointer values and per-process hash
 state of the short-lived test daemon. They contain no host-specific names
-or addresses: everything is in the harness's 10.250.0.0/24 test network.
+or addresses: everything is in the RFC 5737 documentation network 192.0.2.0/24 the
+harness uses.
 
 Re-capture after changing the ABI profile:
 

@@ -45,7 +45,7 @@ func (c *Conn) Summary(ctx context.Context) (RawSummary, error) {
 	seenHost := map[uint32]bool{}
 	var curRdr, curRelay = -1, -1
 	for {
-		m, err := c.recv(ctx)
+		m, err := c.recvReply(ctx)
 		if err != nil {
 			return RawSummary{}, err
 		}

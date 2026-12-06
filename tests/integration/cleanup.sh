@@ -5,7 +5,7 @@
 # timed out. Each step only acts on what it can still recognise as the
 # tests' own: the relayd process the harness started (same PID and start
 # time), a loopback clone
-# carrying the 10.250.0.1 test address, a PF main ruleset identical to the
+# carrying the 192.0.2.1 test address, a PF main ruleset identical to the
 # harness's pass-all ruleset. Safe to run when nothing is left to clean up.
 state=/var/run/go-freebsd-relay-test.state
 [ -f "$state" ] || exit 0
@@ -22,7 +22,7 @@ elif [ -n "$pid" ]; then
 	echo "cleanup: pid $pid is not the tests' relayd; leaving it alone"
 fi
 iface=$(val iface)
-if [ -n "$iface" ] && ifconfig "$iface" 2>/dev/null | grep -q 'inet 10\.250\.0\.1 '; then
+if [ -n "$iface" ] && ifconfig "$iface" 2>/dev/null | grep -q 'inet 192\.0\.2\.1 '; then
 	echo "cleanup: destroying $iface"
 	ifconfig "$iface" destroy
 fi

@@ -19,7 +19,7 @@ Thanks for your interest in improving go-freebsd-relay.
 ## Running the tests
 
 ```sh
-make fmt-check vet test-unit test-race          # any OS
+make fmt-check vet test-unit test-race          # test-race: Linux/macOS only
 make test-native                                 # FreeBSD: C shim under ASan/UBSan
 doas env RELAY_TEST_ENABLE_PF=1 make test-integration   # FreeBSD test machine only
 ```

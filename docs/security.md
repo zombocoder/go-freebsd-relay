@@ -26,7 +26,7 @@
 | Descriptors passed over the socket | They are closed, and the message is rejected with `ErrProtocol`. |
 | ABI mismatch | Compile-time asserts in C and Go against the vendored headers. Explicit ABI profile. |
 | Resource exhaustion | A fixed 16 KiB receive buffer per connection. Every operation is bounded by a timeout. `WalkSessions` streams instead of collecting. |
-| Wrong object changed after a reload | Names are resolved against a fresh summary and the command is sent under the same lock. IDs are daemon-local and change on reload. |
+| Wrong object changed after a reload | Names are resolved against a fresh summary and the command is sent in the same locked exchange, so no request of this Client interleaves. This narrows the window but does not close it: relayctl or another process can reload relayd between the summary and the command, and IDs are renumbered on reload. relayd offers no way to make the pair atomic. |
 | Sensitive data in logs | The library logs only at Debug level, through a caller-supplied `slog.Logger`, and never logs payloads. |
 
 Configuration injection, deployment locking and path validation belong to

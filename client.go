@@ -2,6 +2,7 @@ package relay
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -21,18 +22,27 @@ type dialFunc func(ctx context.Context, path string) (transport.Transport, error
 
 // Client is a connection to relayd's control socket. It is safe for
 // concurrent use; requests are serialized on one connection, which is
-// re-established on the next call after a failure.
+// re-established on the next call after a failure. Waiting for another
+// caller's request counts against the operation's context and timeout.
 type Client struct {
-	mu     sync.Mutex
-	opts   clientOptions
-	dial   dialFunc
-	dec    wire.Decoder
-	conn   *protocol.Conn
+	opts clientOptions
+	dial dialFunc
+	dec  wire.Decoder
+
+	// sem is held for a whole exchange (a channel, so that waiting for it
+	// honours the caller's context). conn is guarded by sem.
+	sem  chan struct{}
+	conn *protocol.Conn
+
+	// state guards closed and live, the current connection, which Close
+	// aborts to interrupt an exchange in flight.
+	state  sync.Mutex
 	closed bool
+	live   *protocol.Conn
 }
 
 func newClient(ctx context.Context, o clientOptions, dial dialFunc, dec wire.Decoder) (*Client, error) {
-	c := &Client{opts: o, dial: dial, dec: dec}
+	c := &Client{opts: o, dial: dial, dec: dec, sem: make(chan struct{}, 1)}
 	ctx, cancel := c.withTimeout(ctx)
 	defer cancel()
 	if err := c.connect(ctx); err != nil {
@@ -42,20 +52,27 @@ func newClient(ctx context.Context, o clientOptions, dial dialFunc, dec wire.Dec
 }
 
 // Close closes the connection. It is idempotent; afterwards every
-// operation returns ErrClosed.
+// operation returns ErrClosed. An operation in flight is interrupted and
+// returns an error wrapping ErrClosed (for a mutation whose request was
+// already written, also ErrOutcomeUnknown). Close does not wait for it.
 func (c *Client) Close() error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.state.Lock()
+	defer c.state.Unlock()
 	if c.closed {
 		return nil
 	}
 	c.closed = true
-	if c.conn != nil {
-		err := c.conn.Close()
-		c.conn = nil
-		return err
+	if c.live != nil {
+		c.live.Abort()
+		c.live = nil
 	}
 	return nil
+}
+
+func (c *Client) isClosed() bool {
+	c.state.Lock()
+	defer c.state.Unlock()
+	return c.closed
 }
 
 // Capabilities returns the operations implemented for the compiled-in ABI
@@ -69,15 +86,38 @@ func (c *Client) withTimeout(ctx context.Context) (context.Context, context.Canc
 	return context.WithTimeout(ctx, c.opts.timeout)
 }
 
-// connect dials the socket; c.mu must be held (or c unpublished).
+// connect dials the socket; sem must be held (or c unpublished).
 func (c *Client) connect(ctx context.Context) error {
 	t, err := c.dial(ctx, c.opts.socket)
 	if err != nil {
 		return dialError(c.opts.socket, err)
 	}
-	c.conn = protocol.NewConn(t, c.dec)
+	conn := protocol.NewConn(t, c.dec)
+	c.state.Lock()
+	defer c.state.Unlock()
+	if c.closed {
+		conn.Close()
+		return &OpError{Operation: "connect", Object: c.opts.socket, Err: ErrClosed}
+	}
+	c.conn, c.live = conn, conn
 	c.opts.logger.Debug("relay: connected", "socket", c.opts.socket)
 	return nil
+}
+
+// connectFor dials for operation o; a failure carries o's name and object.
+func (c *Client) connectFor(ctx context.Context, o op) error {
+	err := c.connect(ctx)
+	if err == nil {
+		return nil
+	}
+	oe := err.(*OpError)
+	oe.Operation = o.name
+	msg := "socket " + c.opts.socket
+	if oe.Message != "" {
+		msg += ": " + oe.Message
+	}
+	oe.Object, oe.Message = o.object, msg
+	return oe
 }
 
 func dialError(socket string, err error) error {
@@ -103,11 +143,10 @@ type op struct {
 	mutating bool
 }
 
-// do runs fn on the connection with the client lock held.
+// do runs fn on the connection, holding the client for the whole
+// exchange.
 func (c *Client) do(ctx context.Context, o op, fn func(ctx context.Context, conn *protocol.Conn) error) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed {
+	if c.isClosed() {
 		return &OpError{Operation: o.name, Object: o.object, Err: ErrClosed}
 	}
 	if err := ctx.Err(); err != nil {
@@ -115,29 +154,30 @@ func (c *Client) do(ctx context.Context, o op, fn func(ctx context.Context, conn
 	}
 	ctx, cancel := c.withTimeout(ctx)
 	defer cancel()
+	select {
+	case c.sem <- struct{}{}:
+	case <-ctx.Done():
+		return &OpError{Operation: o.name, Object: o.object, Message: "waiting for another operation", Err: ctx.Err()}
+	}
+	defer func() { <-c.sem }()
+	if c.isClosed() {
+		return &OpError{Operation: o.name, Object: o.object, Err: ErrClosed}
+	}
 	fresh := c.conn == nil
 	if fresh {
-		if err := c.connect(ctx); err != nil {
-			err.(*OpError).Operation = o.name
+		if err := c.connectFor(ctx, o); err != nil {
 			return err
 		}
 	}
-	err := fn(ctx, c.conn)
-	if c.conn.Broken() {
-		c.conn = nil
-	}
-	if err != nil && !fresh && notDelivered(err) && ctx.Err() == nil {
+	err := c.run(ctx, fn)
+	if err != nil && !fresh && notDelivered(err) && ctx.Err() == nil && !c.isClosed() {
 		// A reused connection failed before anything was delivered
 		// (typically relayd restarted since the last call): redial once.
 		c.opts.logger.Debug("relay: stale connection, redialing", "op", o.name, "err", err)
-		if cerr := c.connect(ctx); cerr != nil {
-			cerr.(*OpError).Operation = o.name
+		if cerr := c.connectFor(ctx, o); cerr != nil {
 			return cerr
 		}
-		err = fn(ctx, c.conn)
-		if c.conn.Broken() {
-			c.conn = nil
-		}
+		err = c.run(ctx, fn)
 	}
 	if err == nil {
 		return nil
@@ -147,7 +187,28 @@ func (c *Client) do(ctx context.Context, o op, fn func(ctx context.Context, conn
 		return err // already classified (resolution, rejection)
 	}
 	c.opts.logger.Debug("relay: operation failed", "op", o.name, "err", err)
-	return &OpError{Operation: o.name, Object: o.object, Err: classify(err, o.mutating)}
+	cerr := classify(err, o.mutating)
+	if c.isClosed() {
+		cerr = fmt.Errorf("%w: %w", ErrClosed, cerr)
+	}
+	return &OpError{Operation: o.name, Object: o.object, Err: cerr}
+}
+
+// run calls fn on the current connection and drops the connection if it
+// broke (or the client was closed meanwhile); sem must be held.
+func (c *Client) run(ctx context.Context, fn func(ctx context.Context, conn *protocol.Conn) error) error {
+	conn := c.conn
+	err := fn(ctx, conn)
+	if conn.Broken() || c.isClosed() {
+		conn.Close()
+		c.conn = nil
+		c.state.Lock()
+		if c.live == conn {
+			c.live = nil
+		}
+		c.state.Unlock()
+	}
+	return err
 }
 
 // notDelivered reports whether err is a failure to write the request, so
@@ -297,8 +358,9 @@ func (c *Client) Statistics(ctx context.Context) (*Statistics, error) {
 // collecting the full list. If fn returns an error, iteration stops (the
 // rest of relayd's answer is discarded) and that error is returned.
 //
-// fn runs while the Client is busy with this exchange: it must not call
-// methods of the same Client (including Close), which would deadlock. Use
+// fn runs while the Client is busy with this exchange: another method of
+// the same Client called from fn waits for it and fails when its context
+// or timeout expires (Close is the exception: it interrupts the walk). Use
 // Sessions, or a second Client, to combine sessions with other queries.
 func (c *Client) WalkSessions(ctx context.Context, fn func(Session) error) error {
 	var fnErr error
@@ -453,7 +515,7 @@ func (c *Client) Reload(ctx context.Context) error {
 func (c *Client) Load(ctx context.Context, path string) error {
 	o := op{name: "load", object: path, mutating: true}
 	if !filepath.IsAbs(path) || strings.IndexByte(path, 0) >= 0 || len(path) > imsg.MaxSize-imsg.HeaderSize {
-		return &OpError{Operation: o.name, Object: path, Message: "path must be absolute and contain no NUL"}
+		return &OpError{Operation: o.name, Object: path, Message: "path must be absolute and contain no NUL", Err: ErrInvalidArgument}
 	}
 	return c.do(ctx, o, func(ctx context.Context, conn *protocol.Conn) error {
 		return conn.Notify(ctx, wire.CtlReload, []byte(path))
@@ -463,10 +525,11 @@ func (c *Client) Load(ctx context.Context, path string) error {
 // SetLogVerbose switches relayd's logging between verbose and brief
 // (relayctl log verbose|brief). relayd sends no reply.
 func (c *Client) SetLogVerbose(ctx context.Context, verbose bool) error {
-	level := []byte{0, 0, 0, 0} // native int, little-endian amd64
+	var v uint32 // relayd reads a native C int: 2 verbose, 0 brief
 	if verbose {
-		level[0] = 2
+		v = 2
 	}
+	level := binary.NativeEndian.AppendUint32(nil, v)
 	return c.do(ctx, op{name: "log-verbose", mutating: true}, func(ctx context.Context, conn *protocol.Conn) error {
 		return conn.Notify(ctx, wire.CtlVerbose, level)
 	})

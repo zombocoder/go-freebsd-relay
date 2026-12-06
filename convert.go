@@ -49,7 +49,8 @@ func convertRelayStats(st []wire.Stats) RelayStats {
 }
 
 func convertSummary(raw protocol.RawSummary) *Summary {
-	s := &Summary{CollectedAt: now()}
+	// Empty results are empty slices, so they encode as [] rather than null.
+	s := &Summary{CollectedAt: now(), Hosts: []Host{}, Tables: []Table{}, Relays: []Relay{}, Redirects: []Redirect{}}
 	hostsByTable := map[uint32][]Host{}
 	for _, wh := range raw.Hosts {
 		h := convertHost(wh)
@@ -58,9 +59,13 @@ func convertSummary(raw protocol.RawSummary) *Summary {
 	}
 	for _, wt := range raw.Tables {
 		disabled := wt.Flags&wire.FlagDisable != 0
+		hosts := hostsByTable[wt.ID]
+		if hosts == nil {
+			hosts = []Host{}
+		}
 		s.Tables = append(s.Tables, Table{
 			ID: wt.ID, Name: wt.Name, Port: wt.Port, Check: CheckType(wt.Check),
-			Disabled: disabled, Hosts: hostsByTable[wt.ID], HostsUp: int(wt.Up),
+			Disabled: disabled, Hosts: hosts, HostsUp: int(wt.Up),
 			HostsKnown: !disabled,
 		})
 	}
@@ -68,7 +73,7 @@ func convertSummary(raw protocol.RawSummary) *Summary {
 		s.Relays = append(s.Relays, Relay{
 			ID: e.Relay.ID, Name: e.Relay.Name,
 			Disabled: e.Relay.Flags&wire.FlagDisable != 0,
-			Listener: e.Relay.Addr, TableIDs: e.TableIDs,
+			Listener: e.Relay.Addr, TableIDs: append([]uint32{}, e.TableIDs...),
 			Stats: convertRelayStats(e.Stats),
 		})
 	}

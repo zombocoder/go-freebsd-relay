@@ -111,6 +111,13 @@ func TestTableBaseNameMatching(t *testing.T) {
 	if _, err := resolveTable(s, TableRef{Name: "odd"}, "x"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("non-numeric suffix is not a port: %v", err)
 	}
+	colon := &Summary{Tables: []Table{{ID: 7, Name: "a:b:80"}}}
+	if tb, err := resolveTable(colon, TableRef{Name: "a:b"}, "x"); err != nil || tb.ID != 7 {
+		t.Fatalf("base name containing ':': %v %+v", err, tb)
+	}
+	if _, err := resolveTable(colon, TableRef{Name: "a"}, "x"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("prefix before an inner ':' is not a base name: %v", err)
+	}
 	if h, err := resolveHost(s, HostRef{Name: "h", Table: "api"}, "x"); err != nil || h.ID != 10 {
 		t.Fatalf("host in base-named table: %v %+v", err, h)
 	}

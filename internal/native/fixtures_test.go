@@ -54,7 +54,7 @@ func TestFixtureSummary(t *testing.T) {
 	if len(relays) != 3 || relays[0] != "r1" || relays[2] != "r3" {
 		t.Fatalf("relays = %v", relays)
 	}
-	if s.Relays[0].Relay.Addr != netip.MustParseAddrPort("10.250.0.1:18080") {
+	if s.Relays[0].Relay.Addr != netip.MustParseAddrPort("192.0.2.1:18080") {
 		t.Errorf("r1 listener = %v", s.Relays[0].Relay.Addr)
 	}
 	names := map[string]wire.Table{}
@@ -71,7 +71,7 @@ func TestFixtureSummary(t *testing.T) {
 	}
 	for _, h := range s.Hosts {
 		switch h.Name {
-		case "10.250.0.4":
+		case "192.0.2.4":
 			if h.Up != -1 || h.CheckCnt == 0 {
 				t.Errorf("dead host = %+v", h)
 			}
@@ -93,7 +93,7 @@ func TestFixtureSessions(t *testing.T) {
 		t.Fatalf("%v %d", err, len(got))
 	}
 	for _, s := range got {
-		if s.Out.Port() != 18081 || s.In.Addr() != netip.MustParseAddr("10.250.0.1") || s.PID <= 0 || s.StartMono <= 0 {
+		if s.Out.Port() != 18081 || s.In.Addr() != netip.MustParseAddr("192.0.2.1") || s.PID <= 0 || s.StartMono <= 0 {
 			t.Errorf("session = %+v", s)
 		}
 	}

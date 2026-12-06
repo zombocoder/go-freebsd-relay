@@ -196,3 +196,44 @@ func TestSendFailureIsSendError(t *testing.T) {
 		t.Fatalf("err = %v (%T), broken %v", err, err, c.Broken())
 	}
 }
+
+// relayd routes late session replies by control fd (pfe.c), so after an
+// abandoned sessions request a new connection reusing the fd can receive
+// stray SESSION messages (the late END is dropped because nothing is
+// waiting). They are never part of a summary or command reply: skip them.
+func TestStraySessionsSkippedInSummary(t *testing.T) {
+	m, c := newConn()
+	m.Reply(testutil.Msg(wire.CtlSession, wire.Session{ID: 9}),
+		testutil.Msg(wire.CtlTable, wire.Table{ID: 1}),
+		testutil.Msg(wire.CtlSession, wire.Session{ID: 10}),
+		testutil.Msg(wire.CtlEnd, nil))
+	s, err := c.Summary(ctx)
+	if err != nil || len(s.Tables) != 1 || c.Broken() {
+		t.Fatalf("err = %v tables = %d broken = %v", err, len(s.Tables), c.Broken())
+	}
+}
+
+func TestStraySessionsSkippedInCommand(t *testing.T) {
+	m, c := newConn()
+	m.Reply(testutil.Msg(wire.CtlSession, wire.Session{ID: 9}), testutil.Msg(wire.CtlOK, nil))
+	r, err := c.Command(ctx, wire.CtlPoll, nil)
+	if err != nil || r != ResultOK || c.Broken() {
+		t.Fatalf("r = %v err = %v broken = %v", r, err, c.Broken())
+	}
+}
+
+// A callback that panics leaves the reply half-read: the Conn must be
+// broken so a caller that recovers does not reuse a desynchronized stream.
+func TestWalkSessionsPanicBreaksConn(t *testing.T) {
+	m, c := newConn()
+	m.Reply(testutil.Msg(wire.CtlSession, wire.Session{ID: 1}),
+		testutil.Msg(wire.CtlSession, wire.Session{ID: 2}),
+		testutil.Msg(wire.CtlEnd, nil))
+	func() {
+		defer func() { _ = recover() }()
+		_ = c.WalkSessions(ctx, func(wire.Session) error { panic("boom") })
+	}()
+	if !c.Broken() {
+		t.Fatal("conn not broken after callback panic")
+	}
+}

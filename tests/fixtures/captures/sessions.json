@@ -1,6 +1,6 @@
 {
   "arch": "amd64",
-  "captured": "2026-12-06T18:26:42Z",
+  "captured": "2026-12-06T18:49:58Z",
   "config": "tests/fixtures/relayd-basic.conf",
   "freebsd": "15.1-RELEASE",
   "messages": 3,

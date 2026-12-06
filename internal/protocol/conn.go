@@ -51,6 +51,11 @@ func NewConn(t transport.Transport, d wire.Decoder) *Conn { return &Conn{t: t, d
 // Broken reports whether the Conn can no longer be used.
 func (c *Conn) Broken() bool { return c.broken }
 
+// Abort closes the transport without touching the Conn's state, so it may
+// be called concurrently with an exchange, which then fails. The Conn
+// must still be closed by its user.
+func (c *Conn) Abort() { _ = c.t.Close() }
+
 // Close closes the transport.
 func (c *Conn) Close() error {
 	c.broken = true
@@ -74,6 +79,21 @@ func (c *Conn) send(ctx context.Context, typ uint32, payload []byte) error {
 		return c.fail(&SendError{Err: err})
 	}
 	return nil
+}
+
+// recvReply reads one message of a summary or command reply, skipping
+// stray IMSG_CTL_SESSION messages: relayd routes late session replies by
+// control fd number (pfe.c), so after an abandoned sessions request a new
+// connection that reuses the fd may receive them. They never belong to
+// these replies. (The late END is dropped by relayd while no request of
+// the new connection is waiting.)
+func (c *Conn) recvReply(ctx context.Context) (imsg.Message, error) {
+	for {
+		m, err := c.recv(ctx)
+		if err != nil || m.Type != wire.CtlSession {
+			return m, err
+		}
+	}
 }
 
 // recv reads one message; failures are SentErrors and break the Conn.

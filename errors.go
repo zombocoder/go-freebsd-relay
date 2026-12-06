@@ -5,8 +5,10 @@ import (
 	"strings"
 )
 
-// Sentinel errors. Every error returned by this package wraps one of these
-// (or a context error) in an *OpError; test with errors.Is.
+// Sentinel errors. Every error returned by this package is an *OpError
+// wrapping one of these or a context error; test with errors.Is. The one
+// exception is an error returned by a WalkSessions callback, which is
+// returned unchanged.
 var (
 	// ErrClosed is returned by operations on a closed Client.
 	ErrClosed = errors.New("relay client is closed")
@@ -22,6 +24,10 @@ var (
 	// ErrIncompatibleABI is returned when an ABI profile other than the one
 	// compiled into this library is requested.
 	ErrIncompatibleABI = errors.New("incompatible relayd ABI")
+
+	// ErrInvalidArgument is returned for an invalid option or argument.
+	// Nothing is sent to relayd.
+	ErrInvalidArgument = errors.New("invalid argument")
 
 	// ErrNotFound is returned when a name reference matches no object.
 	ErrNotFound = errors.New("object not found")

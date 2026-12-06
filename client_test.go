@@ -1,9 +1,13 @@
 package relay
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"net/netip"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -116,15 +120,15 @@ var bg = context.Background()
 func standardSummary() []imsg.Message {
 	M := testutil.Msg
 	return []imsg.Message{
-		M(wire.CtlRelay, wire.Relay{ID: 5, Name: "r1", Addr: netip.MustParseAddrPort("10.250.0.1:18080")}),
+		M(wire.CtlRelay, wire.Relay{ID: 5, Name: "r1", Addr: netip.MustParseAddrPort("192.0.2.1:18080")}),
 		M(wire.CtlRelayStats, []wire.Stats{{ID: 5, Proc: 0, Cnt: 3, Last: 1, Interval: 10 * time.Second}, {ID: 5, Proc: 1, Cnt: 4, Last: 2, Interval: 10 * time.Second}}),
 		M(wire.CtlTable, wire.Table{ID: 1, Name: "t1", Port: 18081, Check: 2, Up: 1}),
-		M(wire.CtlHost, wire.Host{ID: 10, TableID: 1, Name: "web1", Addr: netip.MustParseAddr("10.250.0.2"), Up: 1, CheckCnt: 4, UpCnt: 3, HE: 11}),
-		M(wire.CtlHost, wire.Host{ID: 11, TableID: 1, Name: "web2", Addr: netip.MustParseAddr("10.250.0.3"), Up: -1, Flags: wire.FlagDisable}),
+		M(wire.CtlHost, wire.Host{ID: 10, TableID: 1, Name: "web1", Addr: netip.MustParseAddr("192.0.2.2"), Up: 1, CheckCnt: 4, UpCnt: 3, HE: 11}),
+		M(wire.CtlHost, wire.Host{ID: 11, TableID: 1, Name: "web2", Addr: netip.MustParseAddr("192.0.2.3"), Up: -1, Flags: wire.FlagDisable}),
 		M(wire.CtlRelay, wire.Relay{ID: 6, Name: "r2"}),
 		M(wire.CtlRelayStats, []wire.Stats{}),
 		M(wire.CtlTable, wire.Table{ID: 2, Name: "t2", Up: 1}),
-		M(wire.CtlHost, wire.Host{ID: 12, TableID: 2, Name: "web1", Addr: netip.MustParseAddr("10.250.0.2"), Up: 1}),
+		M(wire.CtlHost, wire.Host{ID: 12, TableID: 2, Name: "web1", Addr: netip.MustParseAddr("192.0.2.2"), Up: 1}),
 		M(wire.CtlRelay, wire.Relay{ID: 7, Name: "r3"}),
 		M(wire.CtlRelayStats, []wire.Stats{}),
 		M(wire.CtlTable, wire.Table{ID: 3, Name: "tdis", Flags: wire.FlagDisable}),
@@ -178,7 +182,7 @@ func TestSummaryConversion(t *testing.T) {
 		t.Fatalf("summary = %+v", s)
 	}
 	r1 := s.Relays[0]
-	if r1.Listener != netip.MustParseAddrPort("10.250.0.1:18080") || len(r1.TableIDs) != 1 || r1.TableIDs[0] != 1 {
+	if r1.Listener != netip.MustParseAddrPort("192.0.2.1:18080") || len(r1.TableIDs) != 1 || r1.TableIDs[0] != 1 {
 		t.Fatalf("r1 = %+v", r1)
 	}
 	if len(r1.Stats.PerProcess) != 2 || r1.Stats.Total.Total != 7 || r1.Stats.Total.Last != 3 || r1.Stats.Total.Interval != 10*time.Second {
@@ -192,7 +196,7 @@ func TestSummaryConversion(t *testing.T) {
 		t.Fatalf("tdis = %+v", tdis)
 	}
 	h := s.Hosts[0]
-	if h.State != HostUp || h.Disabled || h.Address != netip.MustParseAddr("10.250.0.2") || h.Health.CheckCount != 4 || h.Health.UpCount != 3 || h.Health.Error != 11 {
+	if h.State != HostUp || h.Disabled || h.Address != netip.MustParseAddr("192.0.2.2") || h.Health.CheckCount != 4 || h.Health.UpCount != 3 || h.Health.Error != 11 {
 		t.Fatalf("host = %+v", h)
 	}
 	if h2 := s.Hosts[1]; !h2.Disabled || h2.State != HostDown {
@@ -474,5 +478,116 @@ func TestProtocolErrorMapping(t *testing.T) {
 	d.summary = []imsg.Message{testutil.Msg(wire.CtlOK, nil)}
 	if _, err := d.client(t).Summary(bg); !errors.Is(err, ErrProtocol) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// M1: empty results are empty slices (JSON []), not nil (JSON null).
+func TestEmptySummaryHasEmptySlices(t *testing.T) {
+	M := testutil.Msg
+	d := newFakeDaemon(t)
+	d.summary = []imsg.Message{M(wire.CtlTable, wire.Table{ID: 1, Name: "t:80", Flags: wire.FlagDisable})}
+	s, err := d.client(t).Summary(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Hosts == nil || s.Relays == nil || s.Redirects == nil || s.Tables[0].Hosts == nil {
+		t.Fatalf("nil slices in %+v", s)
+	}
+	b, _ := json.Marshal(s)
+	if strings.Contains(string(b), "null") {
+		t.Fatalf("JSON has null: %s", b)
+	}
+}
+
+// M4: invalid arguments wrap ErrInvalidArgument in an *OpError.
+func TestInvalidArgumentErrors(t *testing.T) {
+	_, err := applyOptions([]Option{WithTimeout(0)})
+	var oe *OpError
+	if !errors.Is(err, ErrInvalidArgument) || !errors.As(err, &oe) || oe.Operation != "open" {
+		t.Fatalf("option: %v", err)
+	}
+	if _, err := applyOptions([]Option{WithABIProfile("x/arm64")}); !errors.Is(err, ErrIncompatibleABI) || !errors.As(err, &oe) {
+		t.Fatalf("profile: %v", err)
+	}
+	d := newFakeDaemon(t)
+	if err := d.client(t).Load(bg, "relative.conf"); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("load: %v", err)
+	}
+}
+
+// M4: a failed (re)dial keeps the operation's object.
+func TestRedialErrorKeepsObject(t *testing.T) {
+	d := newFakeDaemon(t)
+	c := d.client(t)
+	d.mu.Lock()
+	d.mocks[0].CloseRemote()
+	d.mu.Unlock()
+	d.dialErr = syscall.ENOENT
+	err := c.Load(bg, "/etc/relayd.conf")
+	var oe *OpError
+	if !errors.As(err, &oe) || oe.Operation != "load" || oe.Object != "/etc/relayd.conf" || !errors.Is(err, ErrDisconnected) {
+		t.Fatalf("err = %#v", err)
+	}
+}
+
+// M8: waiting for a busy client honours the caller's context.
+func TestLockWaitHonoursContext(t *testing.T) {
+	d := newFakeDaemon(t)
+	d.sessions = []wire.Session{{ID: 1}}
+	c := d.client(t)
+	inside, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_ = c.WalkSessions(bg, func(Session) error { close(inside); <-release; return nil })
+	}()
+	<-inside
+	defer close(release)
+	ctx, cancel := context.WithTimeout(bg, 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := c.Summary(ctx)
+	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
+		t.Fatalf("err = %v after %v", err, time.Since(start))
+	}
+}
+
+// M8: Close interrupts an exchange in flight.
+func TestCloseInterruptsInFlight(t *testing.T) {
+	d := newFakeDaemon(t)
+	c := d.client(t)
+	d.silent = true
+	errc := make(chan error, 1)
+	go func() {
+		_, err := c.Summary(context.Background()) // 10s default timeout
+		errc <- err
+	}()
+	time.Sleep(50 * time.Millisecond)
+	start := time.Now()
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-errc:
+		if !errors.Is(err, ErrClosed) {
+			t.Fatalf("in-flight err = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("in-flight call not interrupted by Close")
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatal("Close blocked")
+	}
+}
+
+// M11: the verbose level is relayd's native int.
+func TestSetLogVerboseNativeInt(t *testing.T) {
+	d := newFakeDaemon(t)
+	if err := d.client(t).SetLogVerbose(bg, true); err != nil {
+		t.Fatal(err)
+	}
+	want := binary.NativeEndian.AppendUint32(nil, 2)
+	for _, m := range d.sent() {
+		if m.Type == wire.CtlVerbose && !bytes.Equal(m.Data, want) {
+			t.Fatalf("payload = %x, want %x", m.Data, want)
+		}
 	}
 }

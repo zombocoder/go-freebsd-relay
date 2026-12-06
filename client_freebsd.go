@@ -17,11 +17,9 @@ func init() {
 // missing (ErrDisconnected) or not accessible (ErrPermissionDenied). Open
 // does not change any daemon state.
 func Open(ctx context.Context, opts ...Option) (*Client, error) {
-	o := defaultOptions()
-	for _, opt := range opts {
-		if err := opt(&o); err != nil {
-			return nil, err
-		}
+	o, err := applyOptions(opts)
+	if err != nil {
+		return nil, err
 	}
 	return newClient(ctx, o, transport.Dial, native.New())
 }

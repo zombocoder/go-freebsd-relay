@@ -70,7 +70,7 @@ func TestRepeatedLifecycleNoLeaks(t *testing.T) {
 func TestConcurrentClient(t *testing.T) {
 	c := openClient(t)
 	ctx := context.Background()
-	ref := relay.HostRef{Name: "10.250.0.3"}
+	ref := relay.HostRef{Name: "192.0.2.3"}
 	t.Cleanup(func() { _ = c.EnableHost(ctx, ref) })
 	var wg sync.WaitGroup
 	errs := make(chan error, 200)

@@ -52,6 +52,10 @@ if err != nil {
 	return err
 }
 for _, t := range s.Tables {
+	if !t.HostsKnown { // relayd does not report the hosts of a disabled table
+		fmt.Printf("%s: disabled\n", t.Name)
+		continue
+	}
 	fmt.Printf("%s: %d/%d hosts up\n", t.Name, t.HostsUp, len(t.Hosts))
 }
 
@@ -102,13 +106,14 @@ library. Details are in [docs/protocol.md](docs/protocol.md).
 
 ```sh
 make test-unit          # any OS; native decoder tests run on FreeBSD
-make test-race
+make test-race          # Linux/macOS (needs ASLR off on FreeBSD)
 doas make test-native   # C shim under ASan/UBSan (FreeBSD)
 doas env RELAY_TEST_ENABLE_PF=1 make test-integration
 ```
 
 The integration suite starts its own relayd on a loopback clone
-(10.250.0.0/24, created with go-freebsd-ifc). It verifies redirects
+(four /32 addresses from 192.0.2.0/24, the RFC 5737 documentation
+network, created with go-freebsd-ifc). It verifies redirects
 against pf with go-freebsd-pf. Because relayd needs PF enabled, the suite
 enables it only with `RELAY_TEST_ENABLE_PF=1` and only when the main
 ruleset is empty, and it restores PF afterwards. It refuses to run if

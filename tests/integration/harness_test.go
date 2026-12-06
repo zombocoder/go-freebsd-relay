@@ -7,8 +7,8 @@
 // is set, the harness enables it with a pass-all ruleset (only when the
 // main ruleset is empty) and disables and flushes it afterwards; without
 // that permission it refuses to run. It creates a loopback clone with addresses
-// 10.250.0.1-4 (go-freebsd-ifc), starts TCP backends on 10.250.0.2 and
-// 10.250.0.3 port 18081, and runs its own relayd in the foreground with
+// 192.0.2.1-4 (go-freebsd-ifc), starts TCP backends on 192.0.2.2 and
+// 192.0.2.3 port 18081, and runs its own relayd in the foreground with
 // tests/fixtures/relayd-basic.conf. It refuses to run if another relayd
 // owns /var/run/relayd.sock, and it stops only what it started.
 package integration
@@ -39,7 +39,7 @@ import (
 const (
 	sockPath   = "/var/run/relayd.sock"
 	relaydPath = "/usr/local/sbin/relayd"
-	listenIP   = "10.250.0.1"
+	listenIP   = "192.0.2.1"
 )
 
 var (
@@ -111,7 +111,7 @@ func run(m *testing.M) int {
 	saveState("iface", iface)
 	defer func() { _ = clone.Destroy(iface); saveState("iface", "") }()
 	for i := 1; i <= 4; i++ {
-		addr := net.IPv4(10, 250, 0, byte(i))
+		addr := net.IPv4(192, 0, 2, byte(i))
 		if err := ip.Add4(iface, addr, net.CIDRMask(32, 32)); err != nil {
 			fmt.Fprintln(os.Stderr, "add address:", err)
 			return 1
@@ -121,7 +121,7 @@ func run(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, "interface up:", err)
 		return 1
 	}
-	for _, a := range []string{"10.250.0.2", "10.250.0.3"} {
+	for _, a := range []string{"192.0.2.2", "192.0.2.3"} {
 		b, err := startBackend(a + ":18081")
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "backend:", err)

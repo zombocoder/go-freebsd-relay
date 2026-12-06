@@ -95,17 +95,17 @@ func TestSummaryStructure(t *testing.T) {
 	if len(mustTable(t, s, "t1").Hosts) != 2 || len(s.Hosts) != 4 {
 		t.Fatalf("hosts: t1=%d total=%d", len(mustTable(t, s, "t1").Hosts), len(s.Hosts))
 	}
-	h := hostIn(t, s, "t1", "10.250.0.3")
-	if h.Address != netip.MustParseAddr("10.250.0.3") {
+	h := hostIn(t, s, "t1", "192.0.2.3")
+	if h.Address != netip.MustParseAddr("192.0.2.3") {
 		t.Fatalf("host = %+v", h)
 	}
 	waitFor(t, 10*time.Second, "health checks", func() bool {
 		s = summary(t, c)
-		up := hostIn(t, s, "t1", "10.250.0.2").State == relay.HostUp && hostIn(t, s, "t1", "10.250.0.3").State == relay.HostUp
-		down := hostIn(t, s, "tdead", "10.250.0.4").State == relay.HostDown
+		up := hostIn(t, s, "t1", "192.0.2.2").State == relay.HostUp && hostIn(t, s, "t1", "192.0.2.3").State == relay.HostUp
+		down := hostIn(t, s, "tdead", "192.0.2.4").State == relay.HostDown
 		return up && down
 	})
-	dead := hostIn(t, s, "tdead", "10.250.0.4")
+	dead := hostIn(t, s, "tdead", "192.0.2.4")
 	if e := dead.Health.Error.String(); e != "tcp connect failed" && e != "tcp connect timeout" {
 		t.Errorf("dead host error = %q", e)
 	}
@@ -120,21 +120,21 @@ func TestSummaryStructure(t *testing.T) {
 func TestHostToggle(t *testing.T) {
 	c := openClient(t)
 	ctx := context.Background()
-	if err := c.DisableHost(ctx, relay.HostRef{Name: "10.250.0.3"}); err != nil {
+	if err := c.DisableHost(ctx, relay.HostRef{Name: "192.0.2.3"}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = c.EnableHost(ctx, relay.HostRef{Name: "10.250.0.3"}) })
-	if h := hostIn(t, summary(t, c), "t1", "10.250.0.3"); !h.Disabled {
+	t.Cleanup(func() { _ = c.EnableHost(ctx, relay.HostRef{Name: "192.0.2.3"}) })
+	if h := hostIn(t, summary(t, c), "t1", "192.0.2.3"); !h.Disabled {
 		t.Fatalf("after disable: %+v", h)
 	}
 	// Disabling again is accepted (relayd is idempotent).
-	if err := c.DisableHost(ctx, relay.HostRef{Name: "10.250.0.3"}); err != nil {
+	if err := c.DisableHost(ctx, relay.HostRef{Name: "192.0.2.3"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.EnableHost(ctx, relay.HostRef{Name: "10.250.0.3"}); err != nil {
+	if err := c.EnableHost(ctx, relay.HostRef{Name: "192.0.2.3"}); err != nil {
 		t.Fatal(err)
 	}
-	if h := hostIn(t, summary(t, c), "t1", "10.250.0.3"); h.Disabled {
+	if h := hostIn(t, summary(t, c), "t1", "192.0.2.3"); h.Disabled {
 		t.Fatalf("after enable: %+v", h)
 	}
 }
@@ -150,16 +150,16 @@ func TestHostByIDRejectedWhenUnknown(t *testing.T) {
 func TestHostAmbiguous(t *testing.T) {
 	c := openClient(t)
 	ctx := context.Background()
-	if err := c.DisableHost(ctx, relay.HostRef{Name: "10.250.0.2"}); !errors.Is(err, relay.ErrAmbiguousReference) {
+	if err := c.DisableHost(ctx, relay.HostRef{Name: "192.0.2.2"}); !errors.Is(err, relay.ErrAmbiguousReference) {
 		t.Fatalf("err = %v, want ErrAmbiguousReference", err)
 	}
-	ref := relay.HostRef{Name: "10.250.0.2", Table: "t2"}
+	ref := relay.HostRef{Name: "192.0.2.2", Table: "t2"}
 	if err := c.DisableHost(ctx, ref); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = c.EnableHost(ctx, ref) })
 	s := summary(t, c)
-	if !hostIn(t, s, "t2", "10.250.0.2").Disabled || hostIn(t, s, "t1", "10.250.0.2").Disabled {
+	if !hostIn(t, s, "t2", "192.0.2.2").Disabled || hostIn(t, s, "t1", "192.0.2.2").Disabled {
 		t.Fatal("wrong host disabled")
 	}
 	if err := c.EnableHost(ctx, ref); err != nil {
@@ -192,17 +192,17 @@ func TestTableToggle(t *testing.T) {
 
 func TestBackendFailure(t *testing.T) {
 	c := openClient(t)
-	b := backends["10.250.0.3"]
+	b := backends["192.0.2.3"]
 	b.Close()
 	t.Cleanup(func() { _ = b.listen() })
-	waitFor(t, 10*time.Second, "10.250.0.3 down", func() bool {
-		return hostIn(t, summary(t, c), "t1", "10.250.0.3").State == relay.HostDown
+	waitFor(t, 10*time.Second, "192.0.2.3 down", func() bool {
+		return hostIn(t, summary(t, c), "t1", "192.0.2.3").State == relay.HostDown
 	})
 	if err := b.listen(); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, 10*time.Second, "10.250.0.3 up again", func() bool {
-		return hostIn(t, summary(t, c), "t1", "10.250.0.3").State == relay.HostUp
+	waitFor(t, 10*time.Second, "192.0.2.3 up again", func() bool {
+		return hostIn(t, summary(t, c), "t1", "192.0.2.3").State == relay.HostUp
 	})
 }
 
@@ -263,7 +263,7 @@ func TestContextCancellation(t *testing.T) {
 	}
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	cancel2()
-	if err := c.DisableHost(ctx2, relay.HostRef{Name: "10.250.0.3"}); !errors.Is(err, context.Canceled) || errors.Is(err, relay.ErrOutcomeUnknown) {
+	if err := c.DisableHost(ctx2, relay.HostRef{Name: "192.0.2.3"}); !errors.Is(err, context.Canceled) || errors.Is(err, relay.ErrOutcomeUnknown) {
 		t.Fatalf("err = %v", err)
 	}
 	summary(t, c)

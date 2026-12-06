@@ -21,15 +21,15 @@ import (
 //
 //	doas env RELAY_TEST_ENABLE_PF=1 go test -tags integration,capture -run TestCapture
 //
-// Addresses are the harness's test-only 10.250.0.0/24, so the captures
+// Addresses are the harness's test-only 192.0.2.0/24, so the captures
 // contain nothing environment-specific.
 func TestCapture(t *testing.T) {
 	ctx := context.Background()
 	c := openClient(t)
 	waitFor(t, 10*time.Second, "health checks settled", func() bool {
 		s := summary(t, c)
-		return hostIn(t, s, "t1", "10.250.0.3").State == relay.HostUp &&
-			hostIn(t, s, "tdead", "10.250.0.4").State == relay.HostDown
+		return hostIn(t, s, "t1", "192.0.2.3").State == relay.HostUp &&
+			hostIn(t, s, "tdead", "192.0.2.4").State == relay.HostDown
 	})
 	conns := dialRelay(t, 18080, 2)
 	for _, cn := range conns {

@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -40,10 +39,10 @@ func defaultOptions() clientOptions {
 func WithSocket(path string) Option {
 	return func(o *clientOptions) error {
 		if path == "" || !filepath.IsAbs(path) {
-			return fmt.Errorf("relay: socket path %q must be absolute", path)
+			return fmt.Errorf("%w: socket path %q must be absolute", ErrInvalidArgument, path)
 		}
 		if len(path) > maxSocketPath {
-			return fmt.Errorf("relay: socket path longer than %d bytes", maxSocketPath)
+			return fmt.Errorf("%w: socket path longer than %d bytes", ErrInvalidArgument, maxSocketPath)
 		}
 		o.socket = path
 		return nil
@@ -55,7 +54,7 @@ func WithSocket(path string) Option {
 func WithTimeout(d time.Duration) Option {
 	return func(o *clientOptions) error {
 		if d <= 0 {
-			return errors.New("relay: timeout must be positive")
+			return fmt.Errorf("%w: timeout must be positive", ErrInvalidArgument)
 		}
 		o.timeout = d
 		return nil
@@ -67,7 +66,7 @@ func WithTimeout(d time.Duration) Option {
 func WithLogger(l *slog.Logger) Option {
 	return func(o *clientOptions) error {
 		if l == nil {
-			return errors.New("relay: nil logger")
+			return fmt.Errorf("%w: nil logger", ErrInvalidArgument)
 		}
 		o.logger = l
 		return nil
@@ -81,8 +80,20 @@ func WithLogger(l *slog.Logger) Option {
 func WithABIProfile(profile string) Option {
 	return func(o *clientOptions) error {
 		if profile != DefaultABIProfile {
-			return fmt.Errorf("relay: profile %q (supported: %q): %w", profile, DefaultABIProfile, ErrIncompatibleABI)
+			return fmt.Errorf("%w: profile %q (supported: %q)", ErrIncompatibleABI, profile, DefaultABIProfile)
 		}
 		return nil
 	}
+}
+
+// applyOptions applies opts over the defaults. An invalid option is
+// reported as an *OpError of operation "open".
+func applyOptions(opts []Option) (clientOptions, error) {
+	o := defaultOptions()
+	for _, opt := range opts {
+		if err := opt(&o); err != nil {
+			return o, &OpError{Operation: "open", Err: err}
+		}
+	}
+	return o, nil
 }
