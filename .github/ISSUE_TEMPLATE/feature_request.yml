@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest a new relayd operation, a new ABI profile or an API improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The task you are trying to accomplish and why the current API does not cover it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: cli-equivalent
+    attributes:
+      label: Equivalent relayctl command
+      description: If the feature mirrors a relayctl command, which one (e.g. `relayctl monitor`)?
+      render: shell
+
+  - type: input
+    id: relayd
+    attributes:
+      label: relayd release / architecture
+      description: For a new ABI profile, the relayd package version and architecture you need.
+      placeholder: "relayd-7.4.2024.01.15.p3, arm64"
+
+  - type: textarea
+    id: api
+    attributes:
+      label: Proposed API
+      description: How would you like to call it from Go? Rough sketches are fine.
+      render: go
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this myself

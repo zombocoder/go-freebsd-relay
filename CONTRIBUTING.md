@@ -38,7 +38,26 @@ production machine.
 
 Follow "Adding a profile" in [docs/compatibility.md](docs/compatibility.md).
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull
+request:
+
+- **Linux:** `gofmt`, `go mod tidy -diff` for both modules, `go vet`, and
+  the unit tests with `-race` (the race detector cannot run the cgo test
+  binaries on FreeBSD).
+- **FreeBSD 14.5 and 15.1 VMs:** installs `go` and the `relayd` package,
+  loads pf, then runs `make test-native`, `make test-unit` and
+  `RELAY_TEST_ENABLE_PF=1 make test-integration` as root. A relayd package
+  other than the compiled-in ABI profile fails the build on the layout
+  asserts.
+
 ## Pull requests
 
 Keep changes focused. Update `CHANGELOG.md` and, when you change what is
-supported, `FEATURES.md` and `docs/compatibility.md`.
+supported, `FEATURES.md` and `docs/compatibility.md`. The pull request
+template has a short checklist; CI must be green.
+
+## Code of Conduct
+
+This project follows the [Code of Conduct](CODE_OF_CONDUCT.md).

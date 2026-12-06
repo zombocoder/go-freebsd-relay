@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and race (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::These files are not gofmt-formatted (run 'gofmt -w .'):"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Check go.mod is tidy
+        run: |
+          go mod tidy -diff
+          cd tests/integration && go mod tidy -diff
+
+      - name: Vet
+        run: go vet ./...
+
+      # Everything except the cgo decoder is pure Go and tested here with a
+      # fake decoder. The race detector cannot run the cgo test binaries on
+      # FreeBSD (it needs ASLR disabled), so this is where -race runs.
+      - name: Unit tests with the race detector
+        run: go test -count=1 -race ./...
+
+  freebsd:
+    # The native decoder is cgo against relayd's vendored headers and only
+    # builds on FreeBSD, so it is built and tested inside a FreeBSD VM
+    # running under QEMU on the Linux runner, against the relayd package of
+    # that release. If the package is a release other than the compiled-in
+    # ABI profile, the build fails on the layout asserts, which is intended.
+    #
+    # The integration tests run as root with RELAY_TEST_ENABLE_PF=1: relayd
+    # needs PF enabled, so with pf.ko freshly loaded (disabled, no ruleset)
+    # the harness enables PF with a pass-all ruleset, creates its own
+    # loopback clone with 192.0.2.0/24 test addresses, runs its own relayd,
+    # and restores everything afterwards. The VM is discarded anyway.
+    name: FreeBSD ${{ matrix.release }}
+    runs-on: ubuntu-latest
+    # A normal run takes a few minutes (the statistics test alone waits for
+    # relayd's 60 s interval); occasionally the VM hangs while booting under
+    # nested virtualization. Fail fast so the job can be re-run.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["14.5", "15.1"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and test in FreeBSD VM
+        uses: vmactions/freebsd-vm@v1.5.9
+        with:
+          release: ${{ matrix.release }}
+          copyback: false
+          cache-after-prepare: true
+          prepare: |
+            ASSUME_ALWAYS_YES=yes pkg install -y go relayd
+          run: |
+            set -e
+            export GOFLAGS=-buildvcs=false
+            freebsd-version -ku
+            go version
+            pkg info relayd | head -1
+            kldstat -q -m pf || kldload pf
+            go vet ./...
+            (cd tests/integration && go vet -tags integration ./...)
+            go build ./...
+            go build ./examples/...
+            make test-native
+            make test-unit
+            RELAY_TEST_ENABLE_PF=1 make test-integration

@@ -1,7 +1,11 @@
 # go-freebsd-relay
 
+[![CI](https://github.com/zombocoder/go-freebsd-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/zombocoder/go-freebsd-relay/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/zombocoder/go-freebsd-relay.svg)](https://pkg.go.dev/github.com/zombocoder/go-freebsd-relay)
+[![Go Report Card](https://goreportcard.com/badge/github.com/zombocoder/go-freebsd-relay)](https://goreportcard.com/report/github.com/zombocoder/go-freebsd-relay)
+[![Release](https://img.shields.io/github/v/release/zombocoder/go-freebsd-relay?sort=semver)](https://github.com/zombocoder/go-freebsd-relay/releases)
 [![License](https://img.shields.io/badge/license-BSD--2--Clause-green.svg)](LICENSE)
+[![Go Version](https://img.shields.io/badge/Go-%3E%3D1.22-00ADD8.svg)](https://golang.org/)
 
 Native Go bindings for the FreeBSD relay daemon, relayd(8).
 

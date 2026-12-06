@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/zombocoder/go-freebsd-relay/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
+  - name: relayd bugs (FreeBSD port)
+    url: https://github.com/KlaraSystems/freebsd-relayd/issues
+    about: Bugs in relayd itself or relayctl belong upstream.
+  - name: FreeBSD base, PF or ports bugs
+    url: https://bugs.freebsd.org/
+    about: Bugs in PF, the kernel or the net/relayd port belong to FreeBSD.

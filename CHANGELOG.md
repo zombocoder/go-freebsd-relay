@@ -23,5 +23,8 @@ v0.1 and v0.2.
   `SetLogVerbose`.
 - Typed errors (`OpError` and sentinels), including `ErrOutcomeUnknown`
   for lost replies.
+- GitHub Actions CI (Linux lint/race, FreeBSD 14.5 and 15.1 VMs with
+  native, unit and integration tests), issue and PR templates,
+  Dependabot, Code of Conduct and funding links.
 - Unit, fuzz, sanitizer and integration tests (against a real relayd,
   with pf verification of redirects), plus binary protocol fixtures.

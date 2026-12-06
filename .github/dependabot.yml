@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The library itself has no dependencies; the integration test module
+  # uses go-freebsd-ifc and go-freebsd-pf.
+  - package-ecosystem: gomod
+    directories: ["/", "/tests/integration"]
+    schedule:
+      interval: weekly

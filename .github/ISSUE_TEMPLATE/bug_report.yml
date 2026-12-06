@@ -1,0 +1,85 @@
+name: Bug report
+description: Something in the library does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check existing issues first.
+        For security problems, use [private reporting](https://github.com/zombocoder/go-freebsd-relay/security/advisories/new) instead.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: A small Go program or the exact API calls, plus the relevant part of relayd.conf.
+      render: go
+    validations:
+      required: true
+
+  - type: textarea
+    id: relayctl
+    attributes:
+      label: Equivalent relayctl command
+      description: If the same operation works with `relayctl`, the command you used and its output (e.g. `relayctl show summary`). This helps tell library bugs from relayd behavior.
+      render: shell
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Error messages and relevant output
+      description: Error values, panics, and relayd's log (`relayd -dvv` or syslog). Remove anything you consider private.
+      render: shell
+
+  - type: input
+    id: relayd
+    attributes:
+      label: relayd package version
+      description: Output of `pkg info relayd | head -1`. Support is per relayd release (see docs/compatibility.md).
+      placeholder: "relayd-7.4.2024.01.15.p3"
+    validations:
+      required: true
+
+  - type: input
+    id: freebsd
+    attributes:
+      label: FreeBSD version and architecture
+      description: Output of `freebsd-version -ku` and `uname -m`
+      placeholder: "15.1-RELEASE-p6 15.1-RELEASE-p6 amd64"
+    validations:
+      required: true
+
+  - type: input
+    id: go
+    attributes:
+      label: Go version
+      description: Output of `go version`
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Library version
+      description: Module version or commit hash you are using
+    validations:
+      required: true
+
+  - type: dropdown
+    id: root
+    attributes:
+      label: How does the program access /var/run/relayd.sock?
+      options:
+        - "as root"
+        - "as a member of wheel"
+        - "other"
+    validations:
+      required: true
