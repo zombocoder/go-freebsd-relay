@@ -3,7 +3,7 @@ module github.com/zombocoder/go-freebsd-relay/tests/integration
 go 1.22
 
 require (
-	github.com/zombocoder/go-freebsd-ifc v1.3.0
+	github.com/zombocoder/go-freebsd-ifc v1.4.1
 	github.com/zombocoder/go-freebsd-pf v0.4.0
 	github.com/zombocoder/go-freebsd-relay v0.0.0
 )
